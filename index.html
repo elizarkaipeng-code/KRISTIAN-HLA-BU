@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Kaipeng Hla Bu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:#f2f2f2;
+transition:0.3s;
+}
+header{
+background:#1e88e5;
+color:white;
+padding:15px;
+text-align:center;
+font-size:20px;
+}
+nav{
+display:flex;
+justify-content:space-around;
+background:#1565c0;
+padding:10px;
+color:white;
+flex-wrap:wrap;
+}
+nav button{
+background:none;
+border:none;
+color:white;
+font-size:14px;
+margin:3px;
+}
+.container{ padding:15px; }
+.song{
+background:white;
+padding:10px;
+margin:8px 0;
+border-radius:8px;
+box-shadow:0 2px 5px rgba(0,0,0,0.1);
+cursor:pointer;
+}
+.dark{ background:#121212; color:white; }
+.dark .song{ background:#1e1e1e; color:white; }
+textarea{ width:100%; height:120px; }
+input, select{ width:100%; padding:8px; margin:5px 0; }
+button.action{
+padding:8px;
+margin-top:5px;
+width:100%;
+background:#1e88e5;
+color:white;
+border:none;
+border-radius:6px;
+}
+.hidden{ display:none; }
+</style>
+</head>
+<body>
+
+<header>KRISTIAN HLA BU</header>
+
+<nav>
+<button onclick="showPage('home')">Home</button>
+<button onclick="showPage('categories')">Categories</button>
+<button onclick="showPage('favourites')">Favourites</button>
+<button onclick="showPage('admin')">Admin</button>
+<button onclick="toggleTheme()">Theme</button>
+</nav>
+
+<div class="container">
+
+<div id="home">
+<h3>All Songs</h3>
+<input type="text" id="searchInput" placeholder="Search song..." onkeyup="searchSong()">
+<div id="songList"></div>
+</div>
+
+<div id="categories" class="hidden">
+<h3>Categories</h3>
+<div id="categoryList"></div>
+</div>
+
+<div id="favourites" class="hidden">
+<h3>Favourites ⭐</h3>
+<div id="favList"></div>
+</div>
+
+<div id="admin" class="hidden">
+
+<div id="loginBox">
+<h3>Admin Login</h3>
+<input type="password" id="adminPass" placeholder="Enter Password">
+<button class="action" onclick="login()">Login</button>
+<button class="action" onclick="cancelAdmin()">Cancel</button>
+</div>
+
+<div id="adminPanel" class="hidden">
+<h3>Add / Edit Song</h3>
+
+<select id="categorySelect"></select>
+<button class="action" onclick="addCategory()">+ Add Category</button>
+
+<input id="songTitle" placeholder="Song Title">
+<textarea id="songLyrics" placeholder="Song Lyrics"></textarea>
+
+<button class="action" onclick="saveSong()">Save Song</button>
+<button class="action" onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<div id="songView" class="hidden">
+<button class="action" onclick="goBack()">Back</button>
+<h3 id="viewTitle"></h3>
+<pre id="viewLyrics" style="height:300px; overflow:auto;"></pre>
+<button class="action" onclick="autoScroll()">Auto Scroll</button>
+<button class="action" onclick="addFav()">⭐ Favourite</button>
+<button class="action" id="editBtn" onclick="editSong()" style="display:none;">Edit</button>
+<button class="action" id="deleteBtn" onclick="deleteSong()" style="display:none;">Delete</button>
+</div>
+
+</div>
+
+<script>
+
+/* ==========================================
+   🔐 ADMIN PASSWORD (VISIBLE IN CODE)
+   ========================================== */
+let isAdmin = false;
+let adminPassword = "Elizar@2003";  // Change here if needed
+/* ========================================== */
+
+let songs = JSON.parse(localStorage.getItem("songs")) || [];
+let categories = JSON.parse(localStorage.getItem("categories")) || 
+["Worship","Praise","Hymns","Youth","Christmas"];
+let favourites = JSON.parse(localStorage.getItem("favourites")) || [];
+
+let currentSong = null;
+let editIndex = null;
+
+function showPage(page){
+document.querySelectorAll(".container > div").forEach(d=>d.classList.add("hidden"));
+document.getElementById(page).classList.remove("hidden");
+if(page !== 'admin'){ editIndex=null; }
+renderSongs();
+renderCategories();
+renderFav();
+}
+
+function login(){
+if(document.getElementById("adminPass").value===adminPassword){
+isAdmin=true;
+document.getElementById("loginBox").classList.add("hidden");
+document.getElementById("adminPanel").classList.remove("hidden");
+loadCategoryDropdown();
+}else{
+alert("Wrong password");
+}
+}
+
+function cancelAdmin(){ showPage('home'); }
+
+function logout(){
+isAdmin=false;
+document.getElementById("adminPanel").classList.add("hidden");
+document.getElementById("loginBox").classList.remove("hidden");
+showPage('home');
+}
+
+function renderSongs(){
+let list=document.getElementById("songList");
+list.innerHTML="";
+songs.forEach((s,i)=>{
+list.innerHTML+=`<div class="song" onclick="viewSong(${i})">${i+1}. ${s.title}</div>`;
+});
+}
+
+function searchSong(){
+let input=document.getElementById("searchInput").value.toLowerCase();
+let list=document.getElementById("songList");
+list.innerHTML="";
+songs.forEach((s,i)=>{
+if(s.title.toLowerCase().includes(input)){
+list.innerHTML+=`<div class="song" onclick="viewSong(${i})">${i+1}. ${s.title}</div>`;
+}
+});
+}
+
+function viewSong(i){
+currentSong=i;
+document.querySelectorAll(".container > div").forEach(d=>d.classList.add("hidden"));
+document.getElementById("songView").classList.remove("hidden");
+document.getElementById("viewTitle").innerText=songs[i].title;
+document.getElementById("viewLyrics").innerText=songs[i].lyrics;
+
+if(isAdmin){
+document.getElementById("editBtn").style.display="block";
+document.getElementById("deleteBtn").style.display="block";
+}
+}
+
+function goBack(){ showPage('home'); }
+
+let startX=0;
+document.addEventListener("touchstart",e=>startX=e.changedTouches[0].screenX);
+document.addEventListener("touchend",e=>{
+let endX=e.changedTouches[0].screenX;
+if(endX < startX-50 && currentSong < songs.length-1) viewSong(currentSong+1);
+if(endX > startX+50 && currentSong > 0) viewSong(currentSong-1);
+});
+
+function editSong(){
+editIndex=currentSong;
+showPage('admin');
+document.getElementById("songTitle").value=songs[currentSong].title;
+document.getElementById("songLyrics").value=songs[currentSong].lyrics;
+document.getElementById("categorySelect").value=songs[currentSong].category;
+}
+
+function deleteSong(){
+if(confirm("Delete this song?")){
+songs.splice(currentSong,1);
+favourites = favourites.filter(i => i !== currentSong);
+localStorage.setItem("songs",JSON.stringify(songs));
+localStorage.setItem("favourites",JSON.stringify(favourites));
+showPage('home');
+}
+}
+
+function saveSong(){
+let title=document.getElementById("songTitle").value;
+let lyrics=document.getElementById("songLyrics").value;
+let category=document.getElementById("categorySelect").value;
+
+if(title && lyrics){
+if(editIndex!==null){
+songs[editIndex]={title,lyrics,category};
+editIndex=null;
+}else{
+songs.push({title,lyrics,category});
+}
+localStorage.setItem("songs",JSON.stringify(songs));
+alert("Saved");
+
+document.getElementById("songTitle").value="";
+document.getElementById("songLyrics").value="";
+
+renderSongs();
+}
+}
+
+function loadCategoryDropdown(){
+let select=document.getElementById("categorySelect");
+select.innerHTML="";
+categories.forEach(c=>select.innerHTML+=`<option>${c}</option>`);
+}
+
+function addCategory(){
+let name=prompt("Enter category name:");
+if(name){
+categories.push(name);
+localStorage.setItem("categories",JSON.stringify(categories));
+loadCategoryDropdown();
+renderCategories();
+}
+}
+
+function renderCategories(){
+let list=document.getElementById("categoryList");
+list.innerHTML="";
+categories.forEach(cat=>{
+list.innerHTML+=`<div class="song" onclick="filterCategory('${cat}')">${cat}</div>`;
+});
+}
+
+function filterCategory(cat){
+showPage('home');
+let list=document.getElementById("songList");
+list.innerHTML="";
+songs.forEach((s,i)=>{
+if(s.category===cat){
+list.innerHTML+=`<div class="song" onclick="viewSong(${i})">${i+1}. ${s.title}</div>`;
+}
+});
+}
+
+function addFav(){
+if(!favourites.includes(currentSong)){
+favourites.push(currentSong);
+localStorage.setItem("favourites",JSON.stringify(favourites));
+alert("Added to favourites");
+}
+}
+
+function renderFav(){
+let list=document.getElementById("favList");
+list.innerHTML="";
+favourites.forEach(i=>{
+if(songs[i]){
+list.innerHTML+=`<div class="song" onclick="viewSong(${i})">${songs[i].title}</div>`;
+}
+});
+}
+
+function autoScroll(){
+let el=document.getElementById("viewLyrics");
+let pos=0;
+let scroll=setInterval(()=>{
+pos+=1;
+el.scrollTop=pos;
+if(pos>=el.scrollHeight) clearInterval(scroll);
+},50);
+}
+
+function toggleTheme(){
+document.body.classList.toggle("dark");
+}
+
+renderSongs();
+renderCategories();
+
+</script>
+</body>
+</html>
